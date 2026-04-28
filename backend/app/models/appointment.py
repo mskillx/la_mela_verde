@@ -1,5 +1,6 @@
 import enum
-from sqlalchemy import Column, Integer, String, DateTime, Text, Enum
+from sqlalchemy import Column, Integer, String, DateTime, Text, Enum, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from ..database import Base
 
@@ -26,4 +27,7 @@ class Appointment(Base):
         default=AppointmentStatus.pending,
         nullable=False,
     )
+    service_id = Column(Integer, ForeignKey("services.id"), nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+    service = relationship("Service", lazy="selectin")

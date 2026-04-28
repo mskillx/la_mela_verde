@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .routers import appointments, auth
+from .routers import appointments, auth, services
 
 app = FastAPI(
     title="La Mela Verde — Dog Spa & Training API",
@@ -19,6 +19,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(services.router)
 app.include_router(appointments.router)
 
 

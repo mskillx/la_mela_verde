@@ -1,85 +1,73 @@
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowRight,
-  Scissors,
-  Droplets,
-  Sparkles,
-  Heart,
-  GraduationCap,
-  PawPrint,
-} from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import { getServices } from '../../api/services'
 
-const SERVICES = [
-  {
-    icon: Droplets,
-    emoji: '🛁',
-    title: 'Bath & Blow Dry',
-    description:
-      'A thorough wash with premium, dog-safe products followed by a professional blow-dry. Your pup leaves clean, fresh, and fluffy.',
-    duration: '45–60 min',
-    price: 'From €25',
-    color: 'from-blue-50 to-cyan-50',
-    accent: 'bg-blue-100 text-blue-600',
-  },
-  {
-    icon: Scissors,
-    emoji: '✂️',
-    title: 'Nail Trimming',
-    description:
-      'Careful nail trimming and filing using professional-grade tools. Keeps your dog comfortable and prevents painful overgrowth.',
-    duration: '15–20 min',
-    price: 'From €15',
-    color: 'from-purple-50 to-pink-50',
-    accent: 'bg-purple-100 text-purple-600',
-  },
-  {
-    icon: Sparkles,
-    emoji: '🪮',
-    title: 'Coat Treatment',
-    description:
-      'Deep conditioning and de-shedding treatments to improve coat health, shine, and manageability. Tailored to breed and coat type.',
-    duration: '30–45 min',
-    price: 'From €20',
-    color: 'from-amber-50 to-orange-50',
-    accent: 'bg-amber-100 text-amber-600',
-  },
-  {
-    icon: Heart,
-    emoji: '🐶',
-    title: 'Puppy Care',
-    description:
-      'Gentle, patient grooming sessions designed for puppies experiencing their first groom. We build trust and positive associations from day one.',
-    duration: '30–45 min',
-    price: 'From €30',
-    color: 'from-rose-50 to-pink-50',
-    accent: 'bg-rose-100 text-rose-600',
-  },
-  {
-    icon: PawPrint,
-    emoji: '✨',
-    title: 'Full Grooming',
-    description:
-      'Complete head-to-paw grooming: bath, blow-dry, breed-specific haircut, nail trim, ear cleaning, and paw balm treatment.',
-    duration: '90–120 min',
-    price: 'From €55',
-    color: 'from-green-50 to-emerald-50',
-    accent: 'bg-green-100 text-green-600',
-    featured: true,
-  },
-  {
-    icon: GraduationCap,
-    emoji: '🎓',
-    title: 'Training Workshop',
-    description:
-      'Professional one-on-one dog handling and obedience workshops. Learn to communicate effectively with your dog and build a stronger bond.',
-    duration: '60 min',
-    price: 'From €45',
-    color: 'from-indigo-50 to-violet-50',
-    accent: 'bg-indigo-100 text-indigo-600',
-  },
-]
+const COLOR_GRADIENT = {
+  blue: 'from-blue-50 to-cyan-50',
+  purple: 'from-purple-50 to-pink-50',
+  amber: 'from-amber-50 to-orange-50',
+  rose: 'from-rose-50 to-pink-50',
+  green: 'from-green-50 to-emerald-50',
+  indigo: 'from-indigo-50 to-violet-50',
+}
+
+const COLOR_ACCENT = {
+  blue: 'bg-blue-100 text-blue-600',
+  purple: 'bg-purple-100 text-purple-600',
+  amber: 'bg-amber-100 text-amber-600',
+  rose: 'bg-rose-100 text-rose-600',
+  green: 'bg-green-100 text-green-600',
+  indigo: 'bg-indigo-100 text-indigo-600',
+}
+
+function ServiceCard({ service }) {
+  const gradient = COLOR_GRADIENT[service.color_scheme] ?? COLOR_GRADIENT.green
+  const accent = COLOR_ACCENT[service.color_scheme] ?? COLOR_ACCENT.green
+
+  return (
+    <div
+      className={`relative bg-gradient-to-br ${gradient} border border-white rounded-2xl p-6 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1 ${
+        service.is_featured ? 'ring-2 ring-green-500 ring-offset-2' : ''
+      }`}
+    >
+      {service.is_featured && (
+        <div className="absolute -top-3 left-6 px-3 py-0.5 bg-green-600 text-white text-xs font-bold rounded-full">
+          Most Popular
+        </div>
+      )}
+      <div
+        className={`inline-flex items-center justify-center w-12 h-12 ${accent} rounded-xl text-2xl mb-4`}
+      >
+        {service.emoji || '🐾'}
+      </div>
+      <h3 className="text-lg font-bold text-gray-900 mb-2">{service.name}</h3>
+      {service.description && (
+        <p className="text-sm text-gray-600 leading-relaxed mb-4">{service.description}</p>
+      )}
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-gray-400">{service.duration_minutes} min</span>
+        {service.price != null && (
+          <span className="font-bold text-green-700">
+            From €{parseFloat(service.price).toFixed(0)}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export default function ServicesSection() {
+  const [services, setServices] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    getServices()
+      .then(({ data }) => setServices(data))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+
   return (
     <section id="services" className="py-24 bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -93,31 +81,24 @@ export default function ServicesSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {SERVICES.map((service) => (
-            <div
-              key={service.title}
-              className={`relative bg-gradient-to-br ${service.color} border border-white rounded-2xl p-6 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1 ${service.featured ? 'ring-2 ring-green-500 ring-offset-2' : ''}`}
-            >
-              {service.featured && (
-                <div className="absolute -top-3 left-6 px-3 py-0.5 bg-green-600 text-white text-xs font-bold rounded-full">
-                  Most Popular
-                </div>
-              )}
-              <div
-                className={`inline-flex items-center justify-center w-12 h-12 ${service.accent} rounded-xl text-2xl mb-4`}
-              >
-                {service.emoji}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="bg-white rounded-2xl p-6 shadow-sm animate-pulse">
+                <div className="w-12 h-12 bg-gray-100 rounded-xl mb-4" />
+                <div className="h-5 bg-gray-100 rounded w-2/3 mb-2" />
+                <div className="h-3 bg-gray-100 rounded w-full mb-1" />
+                <div className="h-3 bg-gray-100 rounded w-4/5" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900 mb-2">{service.title}</h3>
-              <p className="text-sm text-gray-600 leading-relaxed mb-4">{service.description}</p>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-400">{service.duration}</span>
-                <span className="font-bold text-green-700">{service.price}</span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : services.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {services.map((svc) => (
+              <ServiceCard key={svc.id} service={svc} />
+            ))}
+          </div>
+        ) : null}
 
         <div className="mt-12 text-center">
           <Link

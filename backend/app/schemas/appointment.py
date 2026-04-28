@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, EmailStr, field_validator
 from ..models.appointment import AppointmentStatus
+from .service import ServiceResponse
 
 
 class AppointmentCreate(BaseModel):
@@ -11,6 +12,7 @@ class AppointmentCreate(BaseModel):
     dog_name: str
     notes: Optional[str] = None
     appointment_datetime: datetime
+    service_id: Optional[int] = None
 
     @field_validator("owner_name", "dog_name", "owner_phone")
     @classmethod
@@ -33,6 +35,8 @@ class AppointmentResponse(BaseModel):
     notes: Optional[str]
     appointment_datetime: datetime
     status: AppointmentStatus
+    service_id: Optional[int]
+    service: Optional[ServiceResponse]
     created_at: datetime
 
     model_config = {"from_attributes": True}

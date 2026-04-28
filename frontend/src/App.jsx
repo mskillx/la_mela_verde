@@ -4,6 +4,7 @@ import Home from './pages/Home'
 import BookAppointment from './pages/BookAppointment'
 import AdminLogin from './pages/AdminLogin'
 import AdminDashboard from './pages/AdminDashboard'
+import AdminServices from './pages/AdminServices'
 
 function PrivateRoute({ children }) {
   const token = localStorage.getItem('admin_token')
@@ -29,6 +30,14 @@ export default function App() {
           element={
             <PrivateRoute>
               <AdminDashboard />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/admin/services"
+          element={
+            <PrivateRoute>
+              <AdminServices />
             </PrivateRoute>
           }
         />

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import {
@@ -13,6 +13,7 @@ import {
   RefreshCw,
   PawPrint,
   ChevronDown,
+  Scissors,
 } from 'lucide-react'
 import api from '../api/client'
 
@@ -71,6 +72,11 @@ function AppointmentRow({ apt, onStatusChange, onDelete }) {
       </td>
       <td className="px-5 py-4">
         <p className="text-sm font-semibold text-gray-900">🐶 {apt.dog_name}</p>
+        {apt.service && (
+          <p className="text-xs text-green-600 font-medium mt-0.5">
+            {apt.service.emoji} {apt.service.name}
+          </p>
+        )}
         {apt.notes && (
           <p className="text-xs text-gray-400 truncate max-w-[160px] mt-0.5" title={apt.notes}>
             {apt.notes}
@@ -195,13 +201,22 @@ export default function AdminDashboard() {
             <p className="text-green-400 text-xs">Admin Dashboard</p>
           </div>
         </div>
-        <button
-          onClick={handleLogout}
-          className="flex items-center gap-2 px-4 py-2 bg-green-800 hover:bg-green-700 rounded-xl transition text-sm font-medium"
-        >
-          <LogOut className="w-4 h-4" />
-          <span className="hidden sm:inline">Logout</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/admin/services"
+            className="flex items-center gap-2 px-3 py-2 bg-green-800 hover:bg-green-700 rounded-xl transition text-sm font-medium"
+          >
+            <Scissors className="w-4 h-4" />
+            <span className="hidden sm:inline">Services</span>
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-2 px-3 py-2 bg-green-800 hover:bg-green-700 rounded-xl transition text-sm font-medium"
+          >
+            <LogOut className="w-4 h-4" />
+            <span className="hidden sm:inline">Logout</span>
+          </button>
+        </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

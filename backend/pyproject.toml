@@ -1,0 +1,31 @@
+[tool.poetry]
+name = "la-mela-verde"
+version = "0.1.0"
+description = "Dog grooming and training booking API"
+authors = ["mattia.federici@domyn.com"]
+packages = [{ include = "app" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+fastapi = "^0.110.0"
+uvicorn = { extras = ["standard"], version = "^0.27.1" }
+gunicorn = "^21.2.0"
+sqlalchemy = "^2.0.28"
+alembic = "^1.13.1"
+asyncpg = "^0.31.0"
+psycopg2-binary = "^2.9.9"
+pydantic = "^2.6.3"
+pydantic-settings = "^2.2.1"
+email-validator = "^2.1.1"
+python-jose = { extras = ["cryptography"], version = "^3.3.0" }
+argon2-cffi = "^23.1.0"
+python-multipart = "^0.0.9"
+httpx = "^0.27.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.0.0"
+pytest-asyncio = "^0.23.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

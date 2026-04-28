@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
@@ -23,17 +23,38 @@ import {
   Calendar,
   Clock,
   PawPrint,
+  Scissors,
 } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import api from '../api/client'
+import { getServices } from '../api/services'
 
 const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
+const COLOR_GRADIENT = {
+  blue: 'from-blue-50 to-cyan-50',
+  purple: 'from-purple-50 to-pink-50',
+  amber: 'from-amber-50 to-orange-50',
+  rose: 'from-rose-50 to-pink-50',
+  green: 'from-green-50 to-emerald-50',
+  indigo: 'from-indigo-50 to-violet-50',
+}
+
+const COLOR_ACCENT = {
+  blue: 'bg-blue-100 text-blue-600',
+  purple: 'bg-purple-100 text-purple-600',
+  amber: 'bg-amber-100 text-amber-600',
+  rose: 'bg-rose-100 text-rose-600',
+  green: 'bg-green-100 text-green-600',
+  indigo: 'bg-indigo-100 text-indigo-600',
+}
+
 function StepIndicator({ step }) {
   const steps = [
-    { n: 1, label: 'Choose Date' },
-    { n: 2, label: 'Pick Time' },
-    { n: 3, label: 'Your Details' },
+    { n: 1, label: 'Service' },
+    { n: 2, label: 'Date' },
+    { n: 3, label: 'Time' },
+    { n: 4, label: 'Details' },
   ]
   return (
     <div className="flex items-center justify-center gap-2 mb-10">
@@ -64,6 +85,9 @@ function StepIndicator({ step }) {
 
 export default function BookAppointment() {
   const [step, setStep] = useState(1)
+  const [services, setServices] = useState([])
+  const [loadingServices, setLoadingServices] = useState(true)
+  const [selectedService, setSelectedService] = useState(null)
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [selectedDate, setSelectedDate] = useState(null)
   const [slots, setSlots] = useState([])
@@ -79,6 +103,14 @@ export default function BookAppointment() {
     formState: { errors },
   } = useForm()
 
+  // Fetch services on mount
+  useEffect(() => {
+    getServices()
+      .then(({ data }) => setServices(data))
+      .catch(() => toast.error('Could not load services. Please refresh.'))
+      .finally(() => setLoadingServices(false))
+  }, [])
+
   // ── Calendar helpers ──
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -87,17 +119,25 @@ export default function BookAppointment() {
   const calEnd = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 })
   const calDays = eachDayOfInterval({ start: calStart, end: calEnd })
 
+  const handleServiceSelect = (service) => {
+    setSelectedService(service)
+    setSelectedDate(null)
+    setSelectedSlot(null)
+    setSlots([])
+    setStep(2)
+  }
+
   const handleDateClick = async (date) => {
     if (date < today) return
     setSelectedDate(date)
     setSelectedSlot(null)
     setLoadingSlots(true)
     try {
-      const { data } = await api.get(
-        `/appointments/available-slots?date=${format(date, 'yyyy-MM-dd')}`
-      )
+      const params = new URLSearchParams({ date: format(date, 'yyyy-MM-dd') })
+      if (selectedService) params.append('service_id', selectedService.id)
+      const { data } = await api.get(`/appointments/available-slots?${params}`)
       setSlots(data)
-      setStep(2)
+      setStep(3)
     } catch {
       toast.error('Could not load available slots. Please try again.')
     } finally {
@@ -108,7 +148,7 @@ export default function BookAppointment() {
   const handleSlotClick = (slot) => {
     if (!slot.available) return
     setSelectedSlot(slot)
-    setStep(3)
+    setStep(4)
   }
 
   const onSubmit = async (data) => {
@@ -118,9 +158,10 @@ export default function BookAppointment() {
       const { data: appointment } = await api.post('/appointments/', {
         ...data,
         appointment_datetime: selectedSlot.datetime,
+        service_id: selectedService?.id ?? null,
       })
       setBooked(appointment)
-      setStep(4)
+      setStep(5)
     } catch (err) {
       const detail = err.response?.data?.detail
       toast.error(typeof detail === 'string' ? detail : 'Booking failed. Please try again.')
@@ -131,6 +172,7 @@ export default function BookAppointment() {
 
   const resetAll = () => {
     setStep(1)
+    setSelectedService(null)
     setSelectedDate(null)
     setSelectedSlot(null)
     setSlots([])
@@ -153,15 +195,95 @@ export default function BookAppointment() {
           <h1 className="text-3xl md:text-4xl font-extrabold text-green-900 mb-2">
             Book an Appointment
           </h1>
-          <p className="text-gray-500">Choose a date, pick a time, and fill in your details.</p>
+          <p className="text-gray-500">
+            Pick a service, choose a date and time, then fill in your details.
+          </p>
         </div>
 
-        {step < 4 && <StepIndicator step={step} />}
+        {step < 5 && <StepIndicator step={step} />}
 
         <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 md:p-8 animate-fade-in">
-          {/* ── Step 1: Date picker ── */}
+          {/* ── Step 1: Service selection ── */}
           {step === 1 && (
             <div>
+              <h2 className="font-bold text-gray-900 text-lg mb-5 flex items-center gap-2">
+                <Scissors className="w-5 h-5 text-green-600" />
+                Choose a service
+              </h2>
+              {loadingServices ? (
+                <div className="flex items-center justify-center gap-2 py-12 text-green-600 text-sm">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Loading services…
+                </div>
+              ) : services.length === 0 ? (
+                <p className="text-gray-400 text-center py-8">
+                  No services available right now. Please call us to book.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {services.map((svc) => {
+                    const gradient = COLOR_GRADIENT[svc.color_scheme] ?? COLOR_GRADIENT.green
+                    const accent = COLOR_ACCENT[svc.color_scheme] ?? COLOR_ACCENT.green
+                    return (
+                      <button
+                        key={svc.id}
+                        onClick={() => handleServiceSelect(svc)}
+                        className={`relative text-left bg-gradient-to-br ${gradient} border-2 rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                          svc.is_featured
+                            ? 'border-green-400'
+                            : 'border-white hover:border-green-300'
+                        }`}
+                      >
+                        {svc.is_featured && (
+                          <div className="absolute -top-2.5 left-4 px-2 py-0.5 bg-green-600 text-white text-xs font-bold rounded-full">
+                            Most Popular
+                          </div>
+                        )}
+                        <div
+                          className={`inline-flex items-center justify-center w-10 h-10 ${accent} rounded-xl text-xl mb-2`}
+                        >
+                          {svc.emoji || '🐾'}
+                        </div>
+                        <p className="font-bold text-gray-900 text-sm">{svc.name}</p>
+                        <div className="flex items-center justify-between mt-1.5">
+                          <span className="text-xs text-gray-400 flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {svc.duration_minutes} min
+                          </span>
+                          {svc.price != null && (
+                            <span className="text-xs font-bold text-green-700">
+                              From €{parseFloat(svc.price).toFixed(0)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── Step 2: Date picker ── */}
+          {step === 2 && (
+            <div>
+              <button
+                onClick={() => setStep(1)}
+                className="flex items-center gap-1 text-sm text-gray-400 hover:text-gray-700 mb-5 transition"
+              >
+                <ArrowLeft className="w-4 h-4" /> Back to services
+              </button>
+
+              {selectedService && (
+                <div className="flex items-center gap-3 mb-5 p-3 bg-green-50 rounded-xl">
+                  <span className="text-xl">{selectedService.emoji || '🐾'}</span>
+                  <div>
+                    <p className="text-green-900 font-semibold text-sm">{selectedService.name}</p>
+                    <p className="text-green-600 text-xs">{selectedService.duration_minutes} min</p>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between mb-6">
                 <button
                   onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
@@ -184,7 +306,6 @@ export default function BookAppointment() {
                 </button>
               </div>
 
-              {/* Day headers */}
               <div className="grid grid-cols-7 mb-2">
                 {DAYS_OF_WEEK.map((d) => (
                   <div key={d} className="text-center text-xs font-semibold text-gray-400 py-2">
@@ -193,7 +314,6 @@ export default function BookAppointment() {
                 ))}
               </div>
 
-              {/* Calendar grid */}
               <div className="grid grid-cols-7 gap-1">
                 {calDays.map((day) => {
                   const isPast = day < today
@@ -235,22 +355,30 @@ export default function BookAppointment() {
             </div>
           )}
 
-          {/* ── Step 2: Time slots ── */}
-          {step === 2 && (
+          {/* ── Step 3: Time slots ── */}
+          {step === 3 && (
             <div>
               <button
-                onClick={() => setStep(1)}
+                onClick={() => setStep(2)}
                 className="flex items-center gap-1 text-sm text-gray-400 hover:text-gray-700 mb-6 transition"
               >
                 <ArrowLeft className="w-4 h-4" /> Back to calendar
               </button>
 
-              <div className="flex items-center gap-2 mb-6 p-3 bg-green-50 rounded-xl">
+              <div className="flex items-center gap-2 mb-2 p-3 bg-green-50 rounded-xl">
                 <Calendar className="w-4 h-4 text-green-600" />
                 <span className="text-green-800 text-sm font-medium">
                   {selectedDate ? format(selectedDate, 'EEEE, MMMM d, yyyy') : ''}
                 </span>
               </div>
+              {selectedService && (
+                <div className="flex items-center gap-2 mb-6 p-3 bg-lime-50 rounded-xl text-xs text-lime-700 font-medium">
+                  <span>{selectedService.emoji || '🐾'}</span>
+                  <span>
+                    {selectedService.name} · {selectedService.duration_minutes} min
+                  </span>
+                </div>
+              )}
 
               <h2 className="font-bold text-gray-900 text-lg mb-4">Select a time slot</h2>
 
@@ -285,25 +413,35 @@ export default function BookAppointment() {
             </div>
           )}
 
-          {/* ── Step 3: Contact form ── */}
-          {step === 3 && (
+          {/* ── Step 4: Contact form ── */}
+          {step === 4 && (
             <div>
               <button
-                onClick={() => setStep(2)}
+                onClick={() => setStep(3)}
                 className="flex items-center gap-1 text-sm text-gray-400 hover:text-gray-700 mb-6 transition"
               >
                 <ArrowLeft className="w-4 h-4" /> Change time
               </button>
 
               {/* Selected summary */}
-              <div className="flex flex-col sm:flex-row gap-3 mb-8">
-                <div className="flex items-center gap-2 flex-1 p-3 bg-green-50 rounded-xl text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+                {selectedService && (
+                  <div className="flex items-center gap-2 p-3 bg-lime-50 rounded-xl text-sm sm:col-span-1">
+                    <span className="text-lg">{selectedService.emoji || '🐾'}</span>
+                    <span className="text-lime-800 font-medium text-xs leading-tight">
+                      {selectedService.name}
+                    </span>
+                  </div>
+                )}
+                <div
+                  className={`flex items-center gap-2 p-3 bg-green-50 rounded-xl text-sm ${selectedService ? '' : 'sm:col-span-2'}`}
+                >
                   <Calendar className="w-4 h-4 text-green-600 flex-shrink-0" />
                   <span className="text-green-800 font-medium">
                     {selectedDate ? format(selectedDate, 'EEE, MMM d, yyyy') : ''}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 flex-1 p-3 bg-lime-50 rounded-xl text-sm">
+                <div className="flex items-center gap-2 p-3 bg-lime-50 rounded-xl text-sm">
                   <Clock className="w-4 h-4 text-lime-600 flex-shrink-0" />
                   <span className="text-lime-800 font-medium">{selectedSlot?.label}</span>
                 </div>
@@ -408,8 +546,8 @@ export default function BookAppointment() {
             </div>
           )}
 
-          {/* ── Step 4: Success ── */}
-          {step === 4 && booked && (
+          {/* ── Step 5: Success ── */}
+          {step === 5 && booked && (
             <div className="text-center animate-slide-up">
               <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
                 <CheckCircle2 className="w-10 h-10 text-green-600" />
@@ -422,6 +560,7 @@ export default function BookAppointment() {
 
               <div className="bg-green-50 border border-green-100 rounded-2xl p-5 text-left space-y-3 mb-8">
                 {[
+                  { label: 'Service', value: booked.service?.name ?? '—' },
                   { label: 'Owner', value: booked.owner_name },
                   { label: 'Dog', value: booked.dog_name },
                   {
@@ -429,6 +568,10 @@ export default function BookAppointment() {
                     value: format(new Date(booked.appointment_datetime), 'EEEE, MMMM d, yyyy'),
                   },
                   { label: 'Time', value: format(new Date(booked.appointment_datetime), 'HH:mm') },
+                  {
+                    label: 'Duration',
+                    value: booked.service ? `${booked.service.duration_minutes} min` : '—',
+                  },
                   { label: 'Status', value: 'Pending confirmation' },
                 ].map(({ label, value }) => (
                   <div key={label} className="flex justify-between text-sm">

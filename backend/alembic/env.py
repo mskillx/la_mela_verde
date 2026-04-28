@@ -9,13 +9,17 @@ from alembic import context
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.database import Base  # noqa: E402
-from app.models import appointment, admin_user  # noqa: E402, F401 — import models to register metadata
+from app.models import appointment, admin_user, service  # noqa: E402, F401 — import models to register metadata
 from app.config import settings  # noqa: E402
 
 config = context.config
 
 # Override the sqlalchemy.url from environment settings
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Alembic needs a sync driver; swap asyncpg for psycopg2 if present
+_sync_url = settings.DATABASE_URL.replace(
+    "postgresql+asyncpg://", "postgresql+psycopg2://"
+)
+config.set_main_option("sqlalchemy.url", _sync_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
